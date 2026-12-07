@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Caption Sync Studio</title>
+  <title>Caption Sync Studio v2</title>
   <style>
     :root {
       --bg: #0b0e14;
@@ -11,6 +11,7 @@
       --border: #252e40;
       --accent: #00f5d4;
       --accent-2: #ff2a85;
+      --warn: #ffb703;
       --text: #eef2f7;
       --muted: #8a94a6;
     }
@@ -30,13 +31,12 @@
     h1 {
       font-size: 1.1rem;
       color: var(--accent);
-      text-shadow: 0 0 12px rgba(0, 245, 212, 0.4);
-      letter-spacing: 0.5px;
+      text-shadow: 0 0 12px rgba(0, 245, 212, 0.35);
     }
 
     .card {
       width: 100%;
-      max-width: 520px;
+      max-width: 540px;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -61,10 +61,8 @@
       font-size: 0.85rem;
       cursor: pointer;
       color: var(--text);
-      transition: 0.2s;
     }
 
-    label.upload-btn:active { transform: scale(0.98); }
     input[type="file"] { display: none; }
 
     .canvas-wrap {
@@ -75,13 +73,17 @@
       border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--border);
+      touch-action: none;
     }
 
     canvas {
       max-width: 100%;
       max-height: 62vh;
       display: block;
+      cursor: grab;
     }
+
+    canvas:active { cursor: grabbing; }
 
     .controls {
       display: flex;
@@ -94,17 +96,22 @@
     button {
       border: none;
       border-radius: 10px;
-      padding: 10px 14px;
+      padding: 9px 12px;
       font-weight: 700;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       cursor: pointer;
-      transition: 0.2s;
+      transition: 0.15s;
     }
+
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .btn-play { background: var(--accent); color: #051014; flex: 1; }
     .btn-rec { background: var(--accent-2); color: #fff; flex: 1; }
     .btn-stop { background: #2c3547; color: #fff; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-add { background: var(--accent); color: #051014; width: 100%; padding: 10px; }
+    .btn-del { background: #3a1d2a; color: #ff6b9d; border: 1px solid #6b2742; padding: 5px 9px; font-size: 0.75rem; }
+    .btn-preview-cue { background: #1d293d; color: var(--accent); border: 1px solid #2e4263; padding: 5px 9px; font-size: 0.75rem; }
 
     .time-badge {
       font-family: monospace;
@@ -118,8 +125,8 @@
 
     .style-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 8px;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
       font-size: 0.78rem;
       color: var(--muted);
     }
@@ -132,20 +139,44 @@
 
     input[type="range"] { width: 100%; accent-color: var(--accent); }
 
+    .cue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     .cue-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      direction: ltr;
+      gap: 10px;
     }
 
     .cue-item {
       background: #0f141d;
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 8px;
+      padding: 10px;
       display: flex;
       flex-direction: column;
+      gap: 8px;
+    }
+
+    .cue-item.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(0, 245, 212, 0.25);
+    }
+
+    .cue-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--accent);
+    }
+
+    .cue-actions {
+      display: flex;
       gap: 6px;
     }
 
@@ -154,21 +185,24 @@
       background: #171e2b;
       border: 1px solid #2b3548;
       color: #fff;
-      padding: 6px 8px;
-      border-radius: 6px;
+      padding: 7px 9px;
+      border-radius: 7px;
       font-size: 0.85rem;
+      direction: ltr;
     }
 
     .cue-times {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
-      font-size: 0.78rem;
+      gap: 8px;
+      font-size: 0.76rem;
       color: var(--muted);
+      direction: ltr;
     }
 
     .cue-times input[type="number"] {
-      width: 68px;
+      width: 72px;
       background: #171e2b;
       border: 1px solid #2b3548;
       color: var(--accent);
@@ -177,16 +211,39 @@
       font-family: monospace;
     }
 
+    .cue-pos-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .cue-pos-box {
+      background: #141b27;
+      padding: 6px 8px;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
     .status {
       font-size: 0.8rem;
       color: var(--accent);
+      text-align: center;
+    }
+
+    .hint {
+      font-size: 0.75rem;
+      color: var(--muted);
       text-align: center;
     }
   </style>
 </head>
 <body>
 
-  <h1>⚡ تایپینگ کپشن سینک‌شده با صدا</h1>
+  <h1>⚡ تایپینگ کپشن سینک‌شده + جایگاه مستقل هر خط</h1>
 
   <div class="card">
     <div class="file-row">
@@ -203,22 +260,19 @@
     <div class="canvas-wrap">
       <canvas id="stage" width="720" height="960"></canvas>
     </div>
+    <div class="hint">💡 هر خط را می‌توانی مستقیماً با انگشت یا موس روی عکس جابه‌جا کنی یا از تنظیمات پایین هر خط مختصات X و Y بدهی.</div>
 
     <div class="controls">
       <span class="time-badge" id="timeDisplay">0.00s</span>
       <button class="btn-play" id="playBtn">▶ پخش و پیش‌نمایش</button>
       <button class="btn-stop" id="stopBtn">⏹ توقف</button>
-      <button class="btn-rec" id="exportBtn">⏺ ضبط و دانلود ویدیو</button>
+      <button class="btn-rec" id="exportBtn">⏺ ضبط و دانلود</button>
     </div>
 
     <div class="style-grid">
       <div>
         <span>اندازه فونت</span>
-        <input type="range" id="fontSize" min="24" max="72" value="42" />
-      </div>
-      <div>
-        <span>ارتفاع متن (Y)</span>
-        <input type="range" id="posY" min="15" max="92" value="80" />
+        <input type="range" id="fontSize" min="24" max="76" value="40" />
       </div>
       <div>
         <span>تیرگی پس‌زمینه متن</span>
@@ -230,9 +284,10 @@
   </div>
 
   <div class="card">
-    <div style="font-size: 0.85rem; color: var(--muted);">
-      ⏱ تنظیم زمان شروع و پایان هر خط (بر حسب ثانیه):
+    <div class="cue-header">
+      <span style="font-size: 0.85rem; color: var(--muted);">📝 مدیریت خطوط، زمان و جایگاه هر خط:</span>
     </div>
+    <button class="btn-add" id="addCueBtn">➕ اضافه کردن خط جدید</button>
     <div class="cue-list" id="cueList"></div>
   </div>
 
@@ -247,12 +302,12 @@
     const playBtn = document.getElementById('playBtn');
     const stopBtn = document.getElementById('stopBtn');
     const exportBtn = document.getElementById('exportBtn');
+    const addCueBtn = document.getElementById('addCueBtn');
     const timeDisplay = document.getElementById('timeDisplay');
     const statusText = document.getElementById('statusText');
     const cueListEl = document.getElementById('cueList');
 
     const fontSizeEl = document.getElementById('fontSize');
-    const posYEl = document.getElementById('posY');
     const bgAlphaEl = document.getElementById('bgAlpha');
 
     let loadedImg = null;
@@ -263,52 +318,161 @@
     let mediaRecorder = null;
     let recordedChunks = [];
 
-    // خطوط متن فایل صوتی شما با زمان‌بندی اولیه
-    const cues = [
-      { start: 0.2, end: 2.3, text: "Be the person people look at and say," },
-      { start: 2.6, end: 4.1, text: "“How the fuck" },
-      { start: 4.2, end: 6.2, text: "is this motherfucker still going?”" },
-      { start: 6.6, end: 8.6, text: "That’s all you need to know." }
+    let selectedCueIdx = 0;
+    let previewSingleCueIdx = null;
+    let isDraggingOnCanvas = false;
+
+    // هر خط دارای x و y مستقل (درصد عرض و ارتفاع بوم از 0 تا 100) است
+    let cues = [
+      { start: 0.2, end: 2.3, x: 50, y: 74, text: "Be the person people look at and say," },
+      { start: 2.6, end: 4.1, x: 50, y: 80, text: "“How the fuck" },
+      { start: 4.2, end: 6.2, x: 50, y: 86, text: "is this motherfucker still going?”" },
+      { start: 6.6, end: 8.6, x: 50, y: 92, text: "That’s all you need to know." }
     ];
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
 
     function renderCueInputs() {
       cueListEl.innerHTML = '';
       cues.forEach((cue, idx) => {
         const div = document.createElement('div');
-        div.className = 'cue-item';
+        div.className = 'cue-item' + (idx === selectedCueIdx ? ' selected' : '');
         div.innerHTML = `
-          <input type="text" value="${cue.text.replace(/"/g, '&quot;')}" data-idx="${idx}" class="cue-text" />
+          <div class="cue-top-bar">
+            <strong>خط #${idx + 1}</strong>
+            <div class="cue-actions">
+              <button type="button" class="btn-preview-cue" data-idx="${idx}">👁 نمایش این خط</button>
+              ${cues.length > 1 ? `<button type="button" class="btn-del" data-idx="${idx}">🗑 حذف</button>` : ''}
+            </div>
+          </div>
+
+          <input type="text" value="${escapeHtml(cue.text)}" data-idx="${idx}" class="cue-text" placeholder="متن این خط را بنویسید..." />
+
           <div class="cue-times">
-            <span>Start:</span>
+            <span>Start (s):</span>
             <input type="number" step="0.1" value="${cue.start}" data-idx="${idx}" class="cue-start" />
-            <span>End:</span>
+            <span>End (s):</span>
             <input type="number" step="0.1" value="${cue.end}" data-idx="${idx}" class="cue-end" />
           </div>
+
+          <div class="cue-pos-grid">
+            <div class="cue-pos-box">
+              <span>جای افقی (X): <strong class="x-val">${Math.round(cue.x)}%</strong></span>
+              <input type="range" min="10" max="90" value="${Math.round(cue.x)}" data-idx="${idx}" class="cue-x" />
+            </div>
+            <div class="cue-pos-box">
+              <span>جای عمودی (Y): <strong class="y-val">${Math.round(cue.y)}%</strong></span>
+              <input type="range" min="8" max="95" value="${Math.round(cue.y)}" data-idx="${idx}" class="cue-y" />
+            </div>
+          </div>
         `;
+
+        div.addEventListener('click', () => {
+          selectedCueIdx = idx;
+          document.querySelectorAll('.cue-item').forEach((el, i) => {
+            el.classList.toggle('selected', i === selectedCueIdx);
+          });
+        });
+
         cueListEl.appendChild(div);
       });
 
       cueListEl.querySelectorAll('.cue-text').forEach(inp => {
         inp.addEventListener('input', e => {
-          cues[e.target.dataset.idx].text = e.target.value;
-          drawFrame(audioPlayer.currentTime || 0);
+          const i = parseInt(e.target.dataset.idx, 10);
+          cues[i].text = e.target.value;
+          drawCurrentState();
         });
       });
 
       cueListEl.querySelectorAll('.cue-start').forEach(inp => {
         inp.addEventListener('input', e => {
-          cues[e.target.dataset.idx].start = parseFloat(e.target.value) || 0;
+          const i = parseInt(e.target.dataset.idx, 10);
+          cues[i].start = parseFloat(e.target.value) || 0;
         });
       });
 
       cueListEl.querySelectorAll('.cue-end').forEach(inp => {
         inp.addEventListener('input', e => {
-          cues[e.target.dataset.idx].end = parseFloat(e.target.value) || 0;
+          const i = parseInt(e.target.dataset.idx, 10);
+          cues[i].end = parseFloat(e.target.value) || 0;
+        });
+      });
+
+      cueListEl.querySelectorAll('.cue-x').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const i = parseInt(e.target.dataset.idx, 10);
+          cues[i].x = parseFloat(e.target.value);
+          e.target.parentElement.querySelector('.x-val').textContent = Math.round(cues[i].x) + '%';
+          if (previewSingleCueIdx === null && audioPlayer.paused) {
+            previewSingleCueIdx = i;
+          }
+          drawCurrentState();
+        });
+      });
+
+      cueListEl.querySelectorAll('.cue-y').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const i = parseInt(e.target.dataset.idx, 10);
+          cues[i].y = parseFloat(e.target.value);
+          e.target.parentElement.querySelector('.y-val').textContent = Math.round(cues[i].y) + '%';
+          if (previewSingleCueIdx === null && audioPlayer.paused) {
+            previewSingleCueIdx = i;
+          }
+          drawCurrentState();
+        });
+      });
+
+      cueListEl.querySelectorAll('.btn-preview-cue').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const i = parseInt(btn.dataset.idx, 10);
+          selectedCueIdx = i;
+          previewSingleCueIdx = (previewSingleCueIdx === i) ? null : i;
+          renderCueInputs();
+          drawCurrentState();
+        });
+      });
+
+      cueListEl.querySelectorAll('.btn-del').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const i = parseInt(btn.dataset.idx, 10);
+          cues.splice(i, 1);
+          if (selectedCueIdx >= cues.length) selectedCueIdx = cues.length - 1;
+          if (previewSingleCueIdx === i) previewSingleCueIdx = null;
+          else if (previewSingleCueIdx !== null && previewSingleCueIdx > i) previewSingleCueIdx--;
+          renderCueInputs();
+          drawCurrentState();
         });
       });
     }
 
-    renderCueInputs();
+    addCueBtn.addEventListener('click', () => {
+      const lastCue = cues[cues.length - 1] || { start: 0, end: 2, x: 50, y: 80, text: '' };
+      const nextStart = +(lastCue.end + 0.3).toFixed(1);
+      const nextEnd = +(nextStart + 2.0).toFixed(1);
+      const nextY = Math.min(92, Math.round(lastCue.y + 6));
+
+      cues.push({
+        start: nextStart,
+        end: nextEnd,
+        x: 50,
+        y: nextY,
+        text: "New caption line"
+      });
+
+      selectedCueIdx = cues.length - 1;
+      previewSingleCueIdx = selectedCueIdx;
+      renderCueInputs();
+      drawCurrentState();
+    });
 
     imgInput.addEventListener('change', e => {
       const file = e.target.files[0];
@@ -317,12 +481,11 @@
       const img = new Image();
       img.onload = () => {
         loadedImg = img;
-        // تنظیم ابعاد بوم متناسب با عکس (زوج بودن برای انکودر ویدیو)
         const maxW = 1080;
         const scale = img.width > maxW ? maxW / img.width : 1;
         canvas.width = Math.floor((img.width * scale) / 2) * 2;
         canvas.height = Math.floor((img.height * scale) / 2) * 2;
-        drawFrame(0);
+        drawCurrentState();
         statusText.textContent = "عکس بارگذاری شد.";
       };
       img.src = url;
@@ -352,6 +515,63 @@
       return lines;
     }
 
+    function drawSingleCue(cue, t, forceFullText = false) {
+      if (!cue || !cue.text) return;
+
+      const duration = Math.max(0.15, cue.end - cue.start);
+      const progress = forceFullText ? 1 : Math.min(1, Math.max(0, (t - cue.start) / duration));
+      const charCount = Math.ceil(cue.text.length * progress);
+      const visibleText = cue.text.slice(0, charCount);
+      const showCursor = forceFullText ? false : (progress < 1 || Math.floor(t * 6) % 2 === 0);
+      const displayStr = visibleText + (showCursor ? '|' : '');
+
+      const fSize = Math.round((parseInt(fontSizeEl.value, 10) / 720) * canvas.width);
+      ctx.font = `800 ${fSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const maxTextWidth = canvas.width * 0.84;
+      const lines = wrapLines(displayStr, maxTextWidth);
+      const lineHeight = fSize * 1.32;
+      const totalHeight = lines.length * lineHeight;
+
+      const centerX = (cue.x / 100) * canvas.width;
+      const centerY = (cue.y / 100) * canvas.height;
+      const startY = centerY - totalHeight / 2 + lineHeight / 2;
+
+      const alpha = parseInt(bgAlphaEl.value, 10) / 100;
+      if (alpha > 0 && visibleText.length > 0) {
+        let maxLineW = 0;
+        lines.forEach(l => {
+          const w = ctx.measureText(l).width;
+          if (w > maxLineW) maxLineW = w;
+        });
+        const padX = fSize * 0.55;
+        const padY = fSize * 0.4;
+        ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
+        ctx.beginPath();
+        ctx.roundRect(
+          centerX - maxLineW / 2 - padX,
+          centerY - totalHeight / 2 - padY,
+          maxLineW + padX * 2,
+          totalHeight + padY * 2,
+          14
+        );
+        ctx.fill();
+      }
+
+      lines.forEach((line, i) => {
+        const y = startY + i * lineHeight;
+        ctx.lineWidth = Math.max(4, fSize * 0.14);
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        ctx.lineJoin = 'round';
+        ctx.strokeText(line, centerX, y);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(line, centerX, y);
+      });
+    }
+
     function drawFrame(t) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -366,64 +586,64 @@
         ctx.fillText('Select an Image & Audio', canvas.width / 2, canvas.height / 2);
       }
 
-      // پیدا کردن خط فعال در زمان t
-      const activeCue = cues.find(c => t >= c.start && t <= c.end + 0.35);
-      if (!activeCue) return;
-
-      const duration = Math.max(0.15, activeCue.end - activeCue.start);
-      const progress = Math.min(1, Math.max(0, (t - activeCue.start) / duration));
-      const charCount = Math.ceil(activeCue.text.length * progress);
-      const visibleText = activeCue.text.slice(0, charCount);
-
-      // نشانگر چشمک‌زن تایپ
-      const showCursor = progress < 1 || Math.floor(t * 6) % 2 === 0;
-      const displayStr = visibleText + (showCursor ? '|' : '');
-
-      const fSize = Math.round((parseInt(fontSizeEl.value, 10) / 720) * canvas.width);
-      ctx.font = `800 ${fSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      const maxTextWidth = canvas.width * 0.86;
-      const lines = wrapLines(displayStr, maxTextWidth);
-      const lineHeight = fSize * 1.32;
-      const totalHeight = lines.length * lineHeight;
-      const centerY = (parseInt(posYEl.value, 10) / 100) * canvas.height;
-      const startY = centerY - totalHeight / 2 + lineHeight / 2;
-
-      // کادر تیره ملایم پشت متن برای خوانایی بالا
-      const alpha = parseInt(bgAlphaEl.value, 10) / 100;
-      if (alpha > 0 && visibleText.length > 0) {
-        let maxLineW = 0;
-        lines.forEach(l => {
-          const w = ctx.measureText(l).width;
-          if (w > maxLineW) maxLineW = w;
-        });
-        const padX = fSize * 0.6;
-        const padY = fSize * 0.45;
-        ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
-        ctx.beginPath();
-        ctx.roundRect(
-          canvas.width / 2 - maxLineW / 2 - padX,
-          centerY - totalHeight / 2 - padY,
-          maxLineW + padX * 2,
-          totalHeight + padY * 2,
-          14
-        );
-        ctx.fill();
+      if (previewSingleCueIdx !== null && cues[previewSingleCueIdx] && audioPlayer.paused) {
+        drawSingleCue(cues[previewSingleCueIdx], t, true);
+        return;
       }
 
-      lines.forEach((line, i) => {
-        const y = startY + i * lineHeight;
-        ctx.lineWidth = Math.max(4, fSize * 0.14);
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
-        ctx.lineJoin = 'round';
-        ctx.strokeText(line, canvas.width / 2, y);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(line, canvas.width / 2, y);
-      });
+      const activeCues = cues.filter(c => t >= c.start && t <= c.end + 0.35);
+      activeCues.forEach(cue => drawSingleCue(cue, t, false));
     }
+
+    function drawCurrentState() {
+      drawFrame(audioPlayer.currentTime || 0);
+    }
+
+    function updateCuePosFromPointer(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const xPct = Math.min(92, Math.max(8, ((clientX - rect.left) / rect.width) * 100));
+      const yPct = Math.min(96, Math.max(6, ((clientY - rect.top) / rect.height) * 100));
+
+      const cue = cues[selectedCueIdx];
+      if (!cue) return;
+      cue.x = Math.round(xPct);
+      cue.y = Math.round(yPct);
+
+      const itemEl = cueListEl.children[selectedCueIdx];
+      if (itemEl) {
+        const xSlider = itemEl.querySelector('.cue-x');
+        const ySlider = itemEl.querySelector('.cue-y');
+        const xVal = itemEl.querySelector('.x-val');
+        const yVal = itemEl.querySelector('.y-val');
+        if (xSlider) xSlider.value = cue.x;
+        if (ySlider) ySlider.value = cue.y;
+        if (xVal) xVal.textContent = cue.x + '%';
+        if (yVal) yVal.textContent = cue.y + '%';
+      }
+
+      drawCurrentState();
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      if (audioPlayer.paused && previewSingleCueIdx === null) {
+        previewSingleCueIdx = selectedCueIdx;
+      }
+      isDraggingOnCanvas = true;
+      canvas.setPointerCapture(e.pointerId);
+      updateCuePosFromPointer(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('pointermove', e => {
+      if (!isDraggingOnCanvas) return;
+      updateCuePosFromPointer(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('pointerup', e => {
+      if (!isDraggingOnCanvas) return;
+      isDraggingOnCanvas = false;
+      canvas.releasePointerCapture(e.pointerId);
+    });
 
     function loop() {
       const t = audioPlayer.currentTime;
@@ -439,6 +659,7 @@
         statusText.textContent = "لطفاً اول فایل صوتی را انتخاب کنید.";
         return;
       }
+      previewSingleCueIdx = null;
       if (audioPlayer.paused) {
         if (audioPlayer.ended) audioPlayer.currentTime = 0;
         audioPlayer.play();
@@ -454,6 +675,7 @@
     stopBtn.addEventListener('click', () => {
       audioPlayer.pause();
       audioPlayer.currentTime = 0;
+      previewSingleCueIdx = null;
       playBtn.textContent = "▶ پخش و پیش‌نمایش";
       timeDisplay.textContent = "0.00s";
       cancelAnimationFrame(rafId);
@@ -468,11 +690,15 @@
       }
     });
 
-    [fontSizeEl, posYEl, bgAlphaEl].forEach(el => {
-      el.addEventListener('input', () => drawFrame(audioPlayer.currentTime || 1.5));
+    [fontSizeEl, bgAlphaEl].forEach(el => {
+      el.addEventListener('input', () => {
+        if (audioPlayer.paused && previewSingleCueIdx === null) {
+          previewSingleCueIdx = selectedCueIdx;
+        }
+        drawCurrentState();
+      });
     });
 
-    // ضبط مستقیم Canvas + صدا و دانلود فایل ویدیویی
     exportBtn.addEventListener('click', async () => {
       if (!audioPlayer.src || !loadedImg) {
         statusText.textContent = "برای خروجی ویدیو، هم عکس و هم صدا را انتخاب کنید.";
@@ -480,6 +706,7 @@
       }
 
       try {
+        previewSingleCueIdx = null;
         if (!audioCtx) {
           audioCtx = new (window.AudioContext || window.webkitAudioContext)();
           audioSource = audioCtx.createMediaElementSource(audioPlayer);
@@ -532,6 +759,7 @@
       }
     });
 
+    renderCueInputs();
     drawFrame(0);
   </script>
 </body>
