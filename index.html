@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Caption Sync Studio v2</title>
+  <title>Caption Sync Studio - Clean</title>
   <style>
     :root {
       --bg: #0b0e14;
@@ -11,7 +11,6 @@
       --border: #252e40;
       --accent: #00f5d4;
       --accent-2: #ff2a85;
-      --warn: #ffb703;
       --text: #eef2f7;
       --muted: #8a94a6;
     }
@@ -28,8 +27,17 @@
       gap: 14px;
     }
 
+    .header-bar {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     h1 {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       color: var(--accent);
       text-shadow: 0 0 12px rgba(0, 245, 212, 0.35);
     }
@@ -58,9 +66,18 @@
       border-radius: 10px;
       padding: 10px;
       text-align: center;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       cursor: pointer;
       color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    label.upload-btn.loaded {
+      border-style: solid;
+      background: #142b2e;
+      color: var(--accent);
     }
 
     input[type="file"] { display: none; }
@@ -78,7 +95,7 @@
 
     canvas {
       max-width: 100%;
-      max-height: 62vh;
+      max-height: 60vh;
       display: block;
       cursor: grab;
     }
@@ -109,9 +126,11 @@
     .btn-play { background: var(--accent); color: #051014; flex: 1; }
     .btn-rec { background: var(--accent-2); color: #fff; flex: 1; }
     .btn-stop { background: #2c3547; color: #fff; }
+    .btn-reset { background: #232b3b; color: #cbd5e1; border: 1px solid #364156; padding: 7px 10px; font-size: 0.78rem; }
     .btn-add { background: var(--accent); color: #051014; width: 100%; padding: 10px; }
     .btn-del { background: #3a1d2a; color: #ff6b9d; border: 1px solid #6b2742; padding: 5px 9px; font-size: 0.75rem; }
     .btn-preview-cue { background: #1d293d; color: var(--accent); border: 1px solid #2e4263; padding: 5px 9px; font-size: 0.75rem; }
+    .btn-stamp { background: #1e293b; color: var(--accent); border: 1px solid #334155; padding: 4px 7px; font-size: 0.72rem; border-radius: 6px; }
 
     .time-badge {
       font-family: monospace;
@@ -138,13 +157,6 @@
     }
 
     input[type="range"] { width: 100%; accent-color: var(--accent); }
-
-    .cue-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
 
     .cue-list {
       display: flex;
@@ -185,24 +197,24 @@
       background: #171e2b;
       border: 1px solid #2b3548;
       color: #fff;
-      padding: 7px 9px;
+      padding: 8px 10px;
       border-radius: 7px;
-      font-size: 0.85rem;
-      direction: ltr;
+      font-size: 0.88rem;
+      direction: auto;
     }
 
     .cue-times {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       font-size: 0.76rem;
       color: var(--muted);
       direction: ltr;
     }
 
     .cue-times input[type="number"] {
-      width: 72px;
+      width: 68px;
       background: #171e2b;
       border: 1px solid #2b3548;
       color: var(--accent);
@@ -243,15 +255,18 @@
 </head>
 <body>
 
-  <h1>⚡ تایپینگ کپشن سینک‌شده + جایگاه مستقل هر خط</h1>
+  <div class="header-bar">
+    <h1>⚡ استودیو تایپ کپشن</h1>
+    <button type="button" class="btn-reset" id="resetAllBtn">🔄 پروژه جدید</button>
+  </div>
 
   <div class="card">
     <div class="file-row">
-      <label class="upload-btn">
+      <label class="upload-btn" id="imgLabel">
         🖼️ انتخاب عکس
         <input type="file" id="imgInput" accept="image/*" />
       </label>
-      <label class="upload-btn">
+      <label class="upload-btn" id="audioLabel">
         🎵 انتخاب فایل صوتی
         <input type="file" id="audioInput" accept="audio/*" />
       </label>
@@ -260,7 +275,7 @@
     <div class="canvas-wrap">
       <canvas id="stage" width="720" height="960"></canvas>
     </div>
-    <div class="hint">💡 هر خط را می‌توانی مستقیماً با انگشت یا موس روی عکس جابه‌جا کنی یا از تنظیمات پایین هر خط مختصات X و Y بدهی.</div>
+    <div class="hint">💡 هنگام پخش صدا، می‌توانید با دکمه‌های «⏱ الان» زمان شروع و پایان هر خط را دقیق بزنید و متن را روی عکس بکشید.</div>
 
     <div class="controls">
       <span class="time-badge" id="timeDisplay">0.00s</span>
@@ -280,28 +295,28 @@
       </div>
     </div>
 
-    <div class="status" id="statusText">ابتدا عکس و فایل صوتی را انتخاب کنید.</div>
+    <div class="status" id="statusText">عکس و فایل صوتی دلخواه خود را انتخاب کنید.</div>
   </div>
 
   <div class="card">
-    <div class="cue-header">
-      <span style="font-size: 0.85rem; color: var(--muted);">📝 مدیریت خطوط، زمان و جایگاه هر خط:</span>
-    </div>
     <button class="btn-add" id="addCueBtn">➕ اضافه کردن خط جدید</button>
     <div class="cue-list" id="cueList"></div>
   </div>
 
-  <audio id="audioPlayer" crossorigin="anonymous"></audio>
+  <audio id="audioPlayer"></audio>
 
   <script>
     const canvas = document.getElementById('stage');
     const ctx = canvas.getContext('2d');
     const imgInput = document.getElementById('imgInput');
     const audioInput = document.getElementById('audioInput');
+    const imgLabel = document.getElementById('imgLabel');
+    const audioLabel = document.getElementById('audioLabel');
     const audioPlayer = document.getElementById('audioPlayer');
     const playBtn = document.getElementById('playBtn');
     const stopBtn = document.getElementById('stopBtn');
     const exportBtn = document.getElementById('exportBtn');
+    const resetAllBtn = document.getElementById('resetAllBtn');
     const addCueBtn = document.getElementById('addCueBtn');
     const timeDisplay = document.getElementById('timeDisplay');
     const statusText = document.getElementById('statusText');
@@ -311,7 +326,10 @@
     const bgAlphaEl = document.getElementById('bgAlpha');
 
     let loadedImg = null;
+    let imgObjectUrl = null;
+    let audioObjectUrl = null;
     let rafId = null;
+
     let audioCtx = null;
     let audioSource = null;
     let destNode = null;
@@ -322,13 +340,29 @@
     let previewSingleCueIdx = null;
     let isDraggingOnCanvas = false;
 
-    // هر خط دارای x و y مستقل (درصد عرض و ارتفاع بوم از 0 تا 100) است
-    let cues = [
-      { start: 0.2, end: 2.3, x: 50, y: 74, text: "Be the person people look at and say," },
-      { start: 2.6, end: 4.1, x: 50, y: 80, text: "“How the fuck" },
-      { start: 4.2, end: 6.2, x: 50, y: 86, text: "is this motherfucker still going?”" },
-      { start: 6.6, end: 8.6, x: 50, y: 92, text: "That’s all you need to know." }
-    ];
+    // شروع بدون هیچ متن پیش‌فرض قبلی
+    function createEmptyCues() {
+      return [
+        { start: 0.0, end: 2.5, x: 50, y: 80, text: "" }
+      ];
+    }
+
+    let cues = createEmptyCues();
+
+    function pickBestMimeType() {
+      const candidates = [
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      for (const type of candidates) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(type)) {
+          return type;
+        }
+      }
+      return '';
+    }
 
     function escapeHtml(str) {
       return str
@@ -347,18 +381,20 @@
           <div class="cue-top-bar">
             <strong>خط #${idx + 1}</strong>
             <div class="cue-actions">
-              <button type="button" class="btn-preview-cue" data-idx="${idx}">👁 نمایش این خط</button>
+              <button type="button" class="btn-preview-cue" data-idx="${idx}">👁 نمایش</button>
               ${cues.length > 1 ? `<button type="button" class="btn-del" data-idx="${idx}">🗑 حذف</button>` : ''}
             </div>
           </div>
 
-          <input type="text" value="${escapeHtml(cue.text)}" data-idx="${idx}" class="cue-text" placeholder="متن این خط را بنویسید..." />
+          <input type="text" value="${escapeHtml(cue.text)}" data-idx="${idx}" class="cue-text" placeholder="متن کپشن این لحظه را بنویسید..." />
 
           <div class="cue-times">
-            <span>Start (s):</span>
+            <span>Start:</span>
             <input type="number" step="0.1" value="${cue.start}" data-idx="${idx}" class="cue-start" />
-            <span>End (s):</span>
+            <button type="button" class="btn-stamp btn-stamp-start" data-idx="${idx}">⏱ الان</button>
+            <span>End:</span>
             <input type="number" step="0.1" value="${cue.end}" data-idx="${idx}" class="cue-end" />
+            <button type="button" class="btn-stamp btn-stamp-end" data-idx="${idx}">⏱ الان</button>
           </div>
 
           <div class="cue-pos-grid">
@@ -387,6 +423,7 @@
         inp.addEventListener('input', e => {
           const i = parseInt(e.target.dataset.idx, 10);
           cues[i].text = e.target.value;
+          if (audioPlayer.paused) previewSingleCueIdx = i;
           drawCurrentState();
         });
       });
@@ -405,14 +442,33 @@
         });
       });
 
+      cueListEl.querySelectorAll('.btn-stamp-start').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const i = parseInt(btn.dataset.idx, 10);
+          const now = +(audioPlayer.currentTime || 0).toFixed(2);
+          cues[i].start = now;
+          if (cues[i].end <= now) cues[i].end = +(now + 2.0).toFixed(2);
+          renderCueInputs();
+        });
+      });
+
+      cueListEl.querySelectorAll('.btn-stamp-end').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const i = parseInt(btn.dataset.idx, 10);
+          const now = +(audioPlayer.currentTime || 0).toFixed(2);
+          cues[i].end = Math.max(cues[i].start + 0.2, now);
+          renderCueInputs();
+        });
+      });
+
       cueListEl.querySelectorAll('.cue-x').forEach(inp => {
         inp.addEventListener('input', e => {
           const i = parseInt(e.target.dataset.idx, 10);
           cues[i].x = parseFloat(e.target.value);
           e.target.parentElement.querySelector('.x-val').textContent = Math.round(cues[i].x) + '%';
-          if (previewSingleCueIdx === null && audioPlayer.paused) {
-            previewSingleCueIdx = i;
-          }
+          if (previewSingleCueIdx === null && audioPlayer.paused) previewSingleCueIdx = i;
           drawCurrentState();
         });
       });
@@ -422,9 +478,7 @@
           const i = parseInt(e.target.dataset.idx, 10);
           cues[i].y = parseFloat(e.target.value);
           e.target.parentElement.querySelector('.y-val').textContent = Math.round(cues[i].y) + '%';
-          if (previewSingleCueIdx === null && audioPlayer.paused) {
-            previewSingleCueIdx = i;
-          }
+          if (previewSingleCueIdx === null && audioPlayer.paused) previewSingleCueIdx = i;
           drawCurrentState();
         });
       });
@@ -456,7 +510,7 @@
 
     addCueBtn.addEventListener('click', () => {
       const lastCue = cues[cues.length - 1] || { start: 0, end: 2, x: 50, y: 80, text: '' };
-      const nextStart = +(lastCue.end + 0.3).toFixed(1);
+      const nextStart = +(lastCue.end + 0.2).toFixed(1);
       const nextEnd = +(nextStart + 2.0).toFixed(1);
       const nextY = Math.min(92, Math.round(lastCue.y + 6));
 
@@ -465,7 +519,7 @@
         end: nextEnd,
         x: 50,
         y: nextY,
-        text: "New caption line"
+        text: ""
       });
 
       selectedCueIdx = cues.length - 1;
@@ -474,10 +528,14 @@
       drawCurrentState();
     });
 
+    // انتخاب عکس جدید (حتی اگر قبلاً عکسی انتخاب شده باشد)
+    imgInput.addEventListener('click', () => { imgInput.value = ''; });
     imgInput.addEventListener('change', e => {
       const file = e.target.files[0];
       if (!file) return;
-      const url = URL.createObjectURL(file);
+      if (imgObjectUrl) URL.revokeObjectURL(imgObjectUrl);
+      imgObjectUrl = URL.createObjectURL(file);
+
       const img = new Image();
       img.onload = () => {
         loadedImg = img;
@@ -485,17 +543,66 @@
         const scale = img.width > maxW ? maxW / img.width : 1;
         canvas.width = Math.floor((img.width * scale) / 2) * 2;
         canvas.height = Math.floor((img.height * scale) / 2) * 2;
+        imgLabel.classList.add('loaded');
+        imgLabel.childNodes[0].textContent = '🖼️ ' + file.name.slice(0, 14) + ' ';
         drawCurrentState();
-        statusText.textContent = "عکس بارگذاری شد.";
+        statusText.textContent = "عکس جدید بارگذاری شد.";
       };
-      img.src = url;
+      img.src = imgObjectUrl;
     });
 
+    // انتخاب فایل صوتی جدید و ریست کامل پلیر
+    audioInput.addEventListener('click', () => { audioInput.value = ''; });
     audioInput.addEventListener('change', e => {
       const file = e.target.files[0];
       if (!file) return;
-      audioPlayer.src = URL.createObjectURL(file);
-      statusText.textContent = "فایل صوتی آماده پخش است.";
+      audioPlayer.pause();
+      cancelAnimationFrame(rafId);
+
+      if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+      audioObjectUrl = URL.createObjectURL(file);
+      audioPlayer.src = audioObjectUrl;
+      audioPlayer.load();
+      audioPlayer.currentTime = 0;
+
+      playBtn.textContent = "▶ پخش و پیش‌نمایش";
+      timeDisplay.textContent = "0.00s";
+      audioLabel.classList.add('loaded');
+      audioLabel.childNodes[0].textContent = '🎵 ' + file.name.slice(0, 14) + ' ';
+      statusText.textContent = "فایل صوتی جدید آماده است؛ متن‌ها را وارد و زمان‌بندی کنید.";
+      drawFrame(0);
+    });
+
+    // دکمه ریست کامل بدون نیاز به رفرش مرورگر
+    resetAllBtn.addEventListener('click', () => {
+      audioPlayer.pause();
+      cancelAnimationFrame(rafId);
+      audioPlayer.removeAttribute('src');
+      audioPlayer.load();
+
+      if (imgObjectUrl) URL.revokeObjectURL(imgObjectUrl);
+      if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+      imgObjectUrl = null;
+      audioObjectUrl = null;
+      loadedImg = null;
+
+      canvas.width = 720;
+      canvas.height = 960;
+
+      imgLabel.classList.remove('loaded');
+      imgLabel.childNodes[0].textContent = '🖼️ انتخاب عکس ';
+      audioLabel.classList.remove('loaded');
+      audioLabel.childNodes[0].textContent = '🎵 انتخاب فایل صوتی ';
+
+      cues = createEmptyCues();
+      selectedCueIdx = 0;
+      previewSingleCueIdx = null;
+      playBtn.textContent = "▶ پخش و پیش‌نمایش";
+      timeDisplay.textContent = "0.00s";
+      statusText.textContent = "همه چیز پاک شد؛ عکس و فایل صوتی جدید انتخاب کنید.";
+
+      renderCueInputs();
+      drawFrame(0);
     });
 
     function wrapLines(text, maxWidth) {
@@ -516,7 +623,7 @@
     }
 
     function drawSingleCue(cue, t, forceFullText = false) {
-      if (!cue || !cue.text) return;
+      if (!cue || !cue.text.trim()) return;
 
       const duration = Math.max(0.15, cue.end - cue.start);
       const progress = forceFullText ? 1 : Math.min(1, Math.max(0, (t - cue.start) / duration));
@@ -581,9 +688,9 @@
         ctx.fillStyle = '#141923';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = '#6c7890';
-        ctx.font = 'bold 28px sans-serif';
+        ctx.font = 'bold 26px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Select an Image & Audio', canvas.width / 2, canvas.height / 2);
+        ctx.fillText('عکس و فایل صوتی را انتخاب کنید', canvas.width / 2, canvas.height / 2);
       }
 
       if (previewSingleCueIdx !== null && cues[previewSingleCueIdx] && audioPlayer.paused) {
@@ -723,25 +830,25 @@
         ]);
 
         recordedChunks = [];
-        const mimeType = MediaRecorder.isTypeSupported('video/mp4')
-          ? 'video/mp4'
-          : 'video/webm;codecs=vp9,opus';
+        const mimeType = pickBestMimeType();
+        const options = mimeType ? { mimeType } : undefined;
 
-        mediaRecorder = new MediaRecorder(combinedStream, { mimeType });
+        mediaRecorder = new MediaRecorder(combinedStream, options);
         mediaRecorder.ondataavailable = e => {
-          if (e.data.size > 0) recordedChunks.push(e.data);
+          if (e.data && e.data.size > 0) recordedChunks.push(e.data);
         };
 
         mediaRecorder.onstop = () => {
-          const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-          const blob = new Blob(recordedChunks, { type: mimeType });
+          const finalType = mediaRecorder.mimeType || mimeType || 'video/webm';
+          const ext = finalType.includes('mp4') ? 'mp4' : 'webm';
+          const blob = new Blob(recordedChunks, { type: finalType });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
           a.download = `caption-sync.${ext}`;
           a.click();
           exportBtn.disabled = false;
-          statusText.textContent = `ویدیو با فرمت ${ext.toUpperCase()} دانلود شد!`;
+          statusText.textContent = `ذخیره شد (${ext.toUpperCase()}).`;
         };
 
         audioPlayer.pause();
@@ -749,13 +856,13 @@
         exportBtn.disabled = true;
         statusText.textContent = "در حال ضبط ویدیو تا پایان صدا...";
 
-        mediaRecorder.start();
+        mediaRecorder.start(250);
         await audioPlayer.play();
         playBtn.textContent = "⏸ مکث";
         loop();
       } catch (err) {
         exportBtn.disabled = false;
-        statusText.textContent = "مرورگر اجازه ضبط مستقیم نداد؛ از پخش تمام‌صفحه اسکرین‌رکورد بگیرید.";
+        statusText.textContent = "ضبط مستقیم در این مرورگر پشتیبانی نشد؛ از ضبط صفحه‌نمایش استفاده کنید.";
       }
     });
 
