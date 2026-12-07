@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Caption Sync Studio - Fixed</title>
+  <title>Caption Sync Studio - Auto & Edit</title>
   <style>
     :root {
       --bg: #0b0e14;
@@ -11,6 +11,7 @@
       --border: #252e40;
       --accent: #00f5d4;
       --accent-2: #ff2a85;
+      --warn: #ffb703;
       --text: #eef2f7;
       --muted: #8a94a6;
     }
@@ -95,7 +96,7 @@
 
     canvas {
       max-width: 100%;
-      max-height: 60vh;
+      max-height: 58vh;
       display: block;
       cursor: grab;
     }
@@ -127,7 +128,9 @@
     .btn-rec { background: var(--accent-2); color: #fff; flex: 1; }
     .btn-stop { background: #2c3547; color: #fff; }
     .btn-reset { background: #232b3b; color: #cbd5e1; border: 1px solid #364156; padding: 7px 10px; font-size: 0.78rem; }
-    .btn-add { background: var(--accent); color: #051014; width: 100%; padding: 10px; }
+    .btn-add { background: var(--accent); color: #051014; flex: 1; padding: 10px; }
+    .btn-stt { background: #261b3d; color: #e9d5ff; border: 1px solid #7e22ce; padding: 10px 12px; }
+    .btn-stt.listening { background: #9d174d; color: #fff; border-color: #f472b6; }
     .btn-del { background: #3a1d2a; color: #ff6b9d; border: 1px solid #6b2742; padding: 5px 9px; font-size: 0.75rem; }
     .btn-preview-cue { background: #1d293d; color: var(--accent); border: 1px solid #2e4263; padding: 5px 9px; font-size: 0.75rem; }
     .btn-stamp { background: #1e293b; color: var(--accent); border: 1px solid #334155; padding: 4px 7px; font-size: 0.72rem; border-radius: 6px; }
@@ -157,6 +160,32 @@
     }
 
     input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    select.lang-select {
+      background: #171e2b;
+      color: var(--text);
+      border: 1px solid #2b3548;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.8rem;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .live-draft {
+      font-size: 0.78rem;
+      color: #d8b4fe;
+      background: #161024;
+      border: 1px dashed #6b21a8;
+      border-radius: 8px;
+      padding: 8px 10px;
+      min-height: 34px;
+      direction: auto;
+    }
 
     .cue-list {
       display: flex;
@@ -256,7 +285,7 @@
 <body>
 
   <div class="header-bar">
-    <h1>⚡ استودیو تایپ کپشن</h1>
+    <h1>⚡ استودیو کپشن خودکار + ادیت</h1>
     <button type="button" class="btn-reset" id="resetAllBtn">🔄 پروژه جدید</button>
   </div>
 
@@ -275,7 +304,7 @@
     <div class="canvas-wrap">
       <canvas id="stage" width="720" height="960"></canvas>
     </div>
-    <div class="hint">💡 متن را بنویسید، با «⏱ الان» زمان شروع و پایان را ثبت کنید و پخش را بزنید تا خط‌به‌خط تایپ شود.</div>
+    <div class="hint">💡 با «🎙️ ضبط خودکار متن» صدا را بشنوید تا خط بسازد، سپس متن، زمان و جای هر خط را ادیت کنید.</div>
 
     <div class="controls">
       <span class="time-badge" id="timeDisplay">0.00s</span>
@@ -295,11 +324,21 @@
       </div>
     </div>
 
-    <div class="status" id="statusText">عکس و فایل صوتی دلخواه خود را انتخاب کنید.</div>
+    <div class="status" id="statusText">عکس و فایل صوتی را انتخاب کنید.</div>
   </div>
 
   <div class="card">
-    <button class="btn-add" id="addCueBtn">➕ اضافه کردن خط جدید</button>
+    <div class="action-row">
+      <button type="button" class="btn-stt" id="sttBtn">🎙️ کپشن خودکار با صدا</button>
+      <select class="lang-select" id="sttLang">
+        <option value="en-US">English (US)</option>
+        <option value="fa-IR">فارسی (IR)</option>
+      </select>
+      <button type="button" class="btn-add" id="addCueBtn">➕ خط دستی جدید</button>
+    </div>
+
+    <div class="live-draft" id="liveDraft">وضعیت تشخیص گفتار: آماده (پس از ثبت، در لیست زیر قابل ویرایش است)</div>
+
     <div class="cue-list" id="cueList"></div>
   </div>
 
@@ -318,6 +357,9 @@
     const exportBtn = document.getElementById('exportBtn');
     const resetAllBtn = document.getElementById('resetAllBtn');
     const addCueBtn = document.getElementById('addCueBtn');
+    const sttBtn = document.getElementById('sttBtn');
+    const sttLangEl = document.getElementById('sttLang');
+    const liveDraftEl = document.getElementById('liveDraft');
     const timeDisplay = document.getElementById('timeDisplay');
     const statusText = document.getElementById('statusText');
     const cueListEl = document.getElementById('cueList');
@@ -340,9 +382,15 @@
     let previewSingleCueIdx = null;
     let isDraggingOnCanvas = false;
 
+    // Speech Recognition setup
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isRecognizing = false;
+    let speechStartTime = 0;
+
     function createEmptyCues() {
       return [
-        { start: 0.0, end: 3.0, x: 50, y: 80, text: "" }
+        { start: 0.0, end: 2.5, x: 50, y: 80, text: "" }
       ];
     }
 
@@ -371,6 +419,105 @@
         .replace(/>/g, '&gt;');
     }
 
+    function addAutoRecognizedCue(transcript, startSec, endSec) {
+      const clean = (transcript || '').trim();
+      if (!clean) return;
+
+      const s = Math.max(0, +(startSec || 0).toFixed(2));
+      const e = Math.max(+(s + 0.8).toFixed(2), +(endSec || (s + 2.0)).toFixed(2));
+      const lastCue = cues[cues.length - 1];
+      const nextY = lastCue ? Math.min(92, Math.round(lastCue.y + 6)) : 80;
+
+      // اگر فقط یک خط خالی اولیه وجود دارد، آن را پر کن؛ در غیر این صورت خط جدید اضافه کن
+      if (cues.length === 1 && !cues[0].text.trim()) {
+        cues[0] = { start: s, end: e, x: 50, y: 80, text: clean };
+        selectedCueIdx = 0;
+      } else {
+        cues.push({ start: s, end: e, x: 50, y: nextY, text: clean });
+        selectedCueIdx = cues.length - 1;
+      }
+
+      renderCueInputs();
+      drawCurrentState();
+    }
+
+    function setupSpeechRecognition() {
+      if (!SpeechRecognition) return null;
+      const rec = new SpeechRecognition();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+
+      rec.onstart = () => {
+        isRecognizing = true;
+        speechStartTime = audioPlayer.currentTime || 0;
+        sttBtn.classList.add('listening');
+        sttBtn.textContent = '⏹ توقف تشخیص';
+        liveDraftEl.textContent = 'در حال گوش دادن و تبدیل صدا به متن... (پس از توقف می‌توانید ادیت کنید)';
+      };
+
+      rec.onresult = event => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          const text = res[0].transcript;
+          if (res.isFinal) {
+            const nowSec = audioPlayer.currentTime || (speechStartTime + 2.0);
+            const estStart = Math.max(speechStartTime, nowSec - Math.min(3.5, Math.max(1.2, text.length * 0.07)));
+            addAutoRecognizedCue(text, estStart, nowSec);
+            speechStartTime = nowSec;
+            interim = '';
+          } else {
+            interim += text;
+          }
+        }
+        if (interim) {
+          liveDraftEl.textContent = 'در حال تشخیص: ' + interim;
+        }
+      };
+
+      rec.onerror = e => {
+        liveDraftEl.textContent = 'خطای تشخیص گفتار: ' + (e.error || 'دسترسی میکروفون یا مرورگر');
+      };
+
+      rec.onend = () => {
+        isRecognizing = false;
+        sttBtn.classList.remove('listening');
+        sttBtn.textContent = '🎙️ کپشن خودکار با صدا';
+        if (liveDraftEl.textContent.startsWith('در حال گوش دادن')) {
+          liveDraftEl.textContent = 'تشخیص متوقف شد؛ متن‌های ایجادشده پایین قابل ادیت هستند.';
+        }
+      };
+
+      return rec;
+    }
+
+    sttBtn.addEventListener('click', () => {
+      if (!SpeechRecognition) {
+        liveDraftEl.textContent = 'مرورگر شما از تشخیص گفتار پشتیبانی نمی‌کند؛ می‌توانید با «➕ خط دستی جدید» بنویسید.';
+        return;
+      }
+
+      if (isRecognizing && recognition) {
+        recognition.stop();
+        return;
+      }
+
+      recognition = setupSpeechRecognition();
+      recognition.lang = sttLangEl.value;
+      try {
+        recognition.start();
+        if (audioPlayer.src && audioPlayer.paused) {
+          audioPlayer.play().then(() => {
+            playBtn.textContent = '⏸ مکث';
+            loop();
+          }).catch(() => {});
+        }
+      } catch (err) {
+        liveDraftEl.textContent = 'امکان شروع تشخیص گفتار وجود نداشت؛ اجازه میکروفون را بررسی کنید.';
+      }
+    });
+
     function renderCueInputs() {
       cueListEl.innerHTML = '';
       cues.forEach((cue, idx) => {
@@ -385,7 +532,7 @@
             </div>
           </div>
 
-          <input type="text" value="${escapeHtml(cue.text)}" data-idx="${idx}" class="cue-text" placeholder="متن کپشن این لحظه را بنویسید..." />
+          <input type="text" value="${escapeHtml(cue.text)}" data-idx="${idx}" class="cue-text" placeholder="متن این خط را بنویسید یا ویرایش کنید..." />
 
           <div class="cue-times">
             <span>Start:</span>
@@ -572,11 +719,12 @@
       timeDisplay.textContent = "0.00s";
       audioLabel.classList.add('loaded');
       audioLabel.childNodes[0].textContent = '🎵 ' + file.name.slice(0, 14) + ' ';
-      statusText.textContent = "فایل صوتی جدید آماده است؛ متن‌ها را وارد و زمان‌بندی کنید.";
+      statusText.textContent = "فایل صوتی آماده است.";
       drawFrame(0);
     });
 
     resetAllBtn.addEventListener('click', () => {
+      if (isRecognizing && recognition) recognition.stop();
       audioPlayer.pause();
       cancelAnimationFrame(rafId);
       audioPlayer.removeAttribute('src');
@@ -601,6 +749,7 @@
       previewSingleCueIdx = null;
       playBtn.textContent = "▶ پخش و پیش‌نمایش";
       timeDisplay.textContent = "0.00s";
+      liveDraftEl.textContent = 'وضعیت تشخیص گفتار: آماده (پس از ثبت، در لیست زیر قابل ویرایش است)';
       statusText.textContent = "همه چیز پاک شد؛ عکس و فایل صوتی جدید انتخاب کنید.";
 
       renderCueInputs();
@@ -695,7 +844,6 @@
         ctx.fillText('عکس و فایل صوتی را انتخاب کنید', canvas.width / 2, canvas.height / 2);
       }
 
-      // هنگام پخش فعال، همه خطوطی که متن دارند و در بازه زمانی خود قرار گرفته‌اند تایپ می‌شوند
       if (!audioPlayer.paused && !audioPlayer.ended) {
         const activeCues = cues.filter(c => c.text.trim() && t >= c.start && t <= c.end + 0.35);
         activeCues.forEach(cue => drawSingleCue(cue, t, false));
@@ -823,6 +971,7 @@
       }
 
       try {
+        if (isRecognizing && recognition) recognition.stop();
         previewSingleCueIdx = null;
         if (!audioCtx) {
           audioCtx = new (window.AudioContext || window.webkitAudioContext)();
