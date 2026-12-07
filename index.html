@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Caption Sync Studio - Clean</title>
+  <title>Caption Sync Studio - Fixed</title>
   <style>
     :root {
       --bg: #0b0e14;
@@ -275,7 +275,7 @@
     <div class="canvas-wrap">
       <canvas id="stage" width="720" height="960"></canvas>
     </div>
-    <div class="hint">💡 هنگام پخش صدا، می‌توانید با دکمه‌های «⏱ الان» زمان شروع و پایان هر خط را دقیق بزنید و متن را روی عکس بکشید.</div>
+    <div class="hint">💡 متن را بنویسید، با «⏱ الان» زمان شروع و پایان را ثبت کنید و پخش را بزنید تا خط‌به‌خط تایپ شود.</div>
 
     <div class="controls">
       <span class="time-badge" id="timeDisplay">0.00s</span>
@@ -340,10 +340,9 @@
     let previewSingleCueIdx = null;
     let isDraggingOnCanvas = false;
 
-    // شروع بدون هیچ متن پیش‌فرض قبلی
     function createEmptyCues() {
       return [
-        { start: 0.0, end: 2.5, x: 50, y: 80, text: "" }
+        { start: 0.0, end: 3.0, x: 50, y: 80, text: "" }
       ];
     }
 
@@ -432,6 +431,8 @@
         inp.addEventListener('input', e => {
           const i = parseInt(e.target.dataset.idx, 10);
           cues[i].start = parseFloat(e.target.value) || 0;
+          if (audioPlayer.paused) previewSingleCueIdx = i;
+          drawCurrentState();
         });
       });
 
@@ -439,6 +440,8 @@
         inp.addEventListener('input', e => {
           const i = parseInt(e.target.dataset.idx, 10);
           cues[i].end = parseFloat(e.target.value) || 0;
+          if (audioPlayer.paused) previewSingleCueIdx = i;
+          drawCurrentState();
         });
       });
 
@@ -448,8 +451,9 @@
           const i = parseInt(btn.dataset.idx, 10);
           const now = +(audioPlayer.currentTime || 0).toFixed(2);
           cues[i].start = now;
-          if (cues[i].end <= now) cues[i].end = +(now + 2.0).toFixed(2);
+          if (cues[i].end <= now) cues[i].end = +(now + 2.5).toFixed(2);
           renderCueInputs();
+          statusText.textContent = `شروع خط #${i + 1} روی ${now}s ثبت شد.`;
         });
       });
 
@@ -460,6 +464,7 @@
           const now = +(audioPlayer.currentTime || 0).toFixed(2);
           cues[i].end = Math.max(cues[i].start + 0.2, now);
           renderCueInputs();
+          statusText.textContent = `پایان خط #${i + 1} روی ${cues[i].end}s ثبت شد.`;
         });
       });
 
@@ -509,9 +514,9 @@
     }
 
     addCueBtn.addEventListener('click', () => {
-      const lastCue = cues[cues.length - 1] || { start: 0, end: 2, x: 50, y: 80, text: '' };
-      const nextStart = +(lastCue.end + 0.2).toFixed(1);
-      const nextEnd = +(nextStart + 2.0).toFixed(1);
+      const lastCue = cues[cues.length - 1] || { start: 0, end: 2.5, x: 50, y: 80, text: '' };
+      const nextStart = +(lastCue.end + 0.1).toFixed(1);
+      const nextEnd = +(nextStart + 2.5).toFixed(1);
       const nextY = Math.min(92, Math.round(lastCue.y + 6));
 
       cues.push({
@@ -528,7 +533,6 @@
       drawCurrentState();
     });
 
-    // انتخاب عکس جدید (حتی اگر قبلاً عکسی انتخاب شده باشد)
     imgInput.addEventListener('click', () => { imgInput.value = ''; });
     imgInput.addEventListener('change', e => {
       const file = e.target.files[0];
@@ -551,7 +555,6 @@
       img.src = imgObjectUrl;
     });
 
-    // انتخاب فایل صوتی جدید و ریست کامل پلیر
     audioInput.addEventListener('click', () => { audioInput.value = ''; });
     audioInput.addEventListener('change', e => {
       const file = e.target.files[0];
@@ -573,7 +576,6 @@
       drawFrame(0);
     });
 
-    // دکمه ریست کامل بدون نیاز به رفرش مرورگر
     resetAllBtn.addEventListener('click', () => {
       audioPlayer.pause();
       cancelAnimationFrame(rafId);
@@ -627,8 +629,8 @@
 
       const duration = Math.max(0.15, cue.end - cue.start);
       const progress = forceFullText ? 1 : Math.min(1, Math.max(0, (t - cue.start) / duration));
-      const charCount = Math.ceil(cue.text.length * progress);
-      const visibleText = cue.text.slice(0, charCount);
+      const charCount = Math.max(1, Math.ceil(cue.text.length * progress));
+      const visibleText = forceFullText ? cue.text : cue.text.slice(0, charCount);
       const showCursor = forceFullText ? false : (progress < 1 || Math.floor(t * 6) % 2 === 0);
       const displayStr = visibleText + (showCursor ? '|' : '');
 
@@ -693,12 +695,19 @@
         ctx.fillText('عکس و فایل صوتی را انتخاب کنید', canvas.width / 2, canvas.height / 2);
       }
 
-      if (previewSingleCueIdx !== null && cues[previewSingleCueIdx] && audioPlayer.paused) {
+      // هنگام پخش فعال، همه خطوطی که متن دارند و در بازه زمانی خود قرار گرفته‌اند تایپ می‌شوند
+      if (!audioPlayer.paused && !audioPlayer.ended) {
+        const activeCues = cues.filter(c => c.text.trim() && t >= c.start && t <= c.end + 0.35);
+        activeCues.forEach(cue => drawSingleCue(cue, t, false));
+        return;
+      }
+
+      if (previewSingleCueIdx !== null && cues[previewSingleCueIdx]) {
         drawSingleCue(cues[previewSingleCueIdx], t, true);
         return;
       }
 
-      const activeCues = cues.filter(c => t >= c.start && t <= c.end + 0.35);
+      const activeCues = cues.filter(c => c.text.trim() && t >= c.start && t <= c.end + 0.35);
       activeCues.forEach(cue => drawSingleCue(cue, t, false));
     }
 
@@ -776,6 +785,7 @@
         audioPlayer.pause();
         playBtn.textContent = "▶ ادامه پخش";
         cancelAnimationFrame(rafId);
+        drawCurrentState();
       }
     });
 
