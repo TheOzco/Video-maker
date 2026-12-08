@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Caption Sync Studio - AI Audio to Caption</title>
+  <title>Caption Sync Studio - AI & Browser Speech</title>
   <style>
     :root {
       --bg: #0b0e14;
@@ -12,6 +12,7 @@
       --accent: #00f5d4;
       --accent-2: #ff2a85;
       --ai: #a855f7;
+      --speech: #0ea5e9;
       --text: #eef2f7;
       --muted: #8a94a6;
     }
@@ -75,6 +76,12 @@
       gap: 8px;
     }
 
+    .btn-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
     select, input[type="password"], input[type="text"] {
       width: 100%;
       background: #171e2b;
@@ -83,12 +90,6 @@
       padding: 8px 10px;
       border-radius: 8px;
       font-size: 0.84rem;
-    }
-
-    .file-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
     }
 
     label.upload-btn {
@@ -155,6 +156,8 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .btn-ai { background: var(--ai); color: #fff; width: 100%; padding: 10px; }
+    .btn-speech { background: #0c2a3a; color: #7dd3fc; border: 1px solid var(--speech); width: 100%; padding: 10px; }
+    .btn-speech.listening { background: #be123c; color: #fff; border-color: #fb7185; }
     .btn-play { background: var(--accent); color: #051014; flex: 1; }
     .btn-rec { background: var(--accent-2); color: #fff; flex: 1; }
     .btn-stop { background: #2c3547; color: #fff; }
@@ -163,6 +166,17 @@
     .btn-del { background: #3a1d2a; color: #ff6b9d; border: 1px solid #6b2742; padding: 5px 9px; font-size: 0.75rem; }
     .btn-preview-cue { background: #1d293d; color: var(--accent); border: 1px solid #2e4263; padding: 5px 9px; font-size: 0.75rem; }
     .btn-stamp { background: #1e293b; color: var(--accent); border: 1px solid #334155; padding: 4px 7px; font-size: 0.72rem; border-radius: 6px; }
+
+    .live-speech {
+      font-size: 0.76rem;
+      color: #bae6fd;
+      background: #091824;
+      border: 1px dashed #0284c7;
+      border-radius: 8px;
+      padding: 8px 10px;
+      min-height: 32px;
+      direction: auto;
+    }
 
     .time-badge {
       font-family: monospace;
@@ -286,10 +300,10 @@
     <button type="button" class="btn-reset" id="resetAllBtn">🔄 پروژه جدید</button>
   </div>
 
-  <!-- بخش 1: تبدیل فایل صوتی به کپشن زمان‌بندی‌شده با هوش مصنوعی -->
+  <!-- بخش 1: تبدیل صدا به متن و زمان گفتار (با API یا بدون کلید با مرورگر) -->
   <div class="card ai-box">
     <div class="section-title">
-      <span>🤖 مرحله ۱: تبدیل فایل صوتی به متن و زمان گفتار</span>
+      <span>🎙️ مرحله ۱: تبدیل صدا به متن و زمان گفتار</span>
     </div>
 
     <label class="upload-btn" id="audioLabel">
@@ -299,29 +313,34 @@
 
     <div class="ai-grid">
       <div>
-        <span class="hint">سرویس Whisper:</span>
+        <span class="hint">سرویس Whisper (در صورت داشتن کلید):</span>
         <select id="providerSelect">
-          <option value="groq">Groq Whisper (سریع)</option>
+          <option value="groq">Groq Whisper</option>
           <option value="openai">OpenAI Whisper</option>
         </select>
       </div>
       <div>
-        <span class="hint">زبان گفتار (اختیاری):</span>
+        <span class="hint">زبان گفتار:</span>
         <select id="langSelect">
-          <option value="">تشخیص خودکار</option>
-          <option value="en">English</option>
-          <option value="fa">فارسی</option>
+          <option value="en">English (en)</option>
+          <option value="fa">فارسی (fa)</option>
+          <option value="">تشخیص خودکار (فقط Whisper)</option>
         </select>
       </div>
     </div>
 
     <div>
-      <input type="password" id="apiKeyInput" placeholder="API Key خود را اینجا وارد کنید (فقط در همین نشست می‌ماند)" autocomplete="off" />
+      <input type="password" id="apiKeyInput" placeholder="API Key اختیاری (فقط برای دکمه Whisper؛ در کد ذخیره نمی‌شود)" autocomplete="off" />
     </div>
 
-    <button type="button" class="btn-ai" id="transcribeBtn">✨ استخراج متن و زمان گفتار از فایل صوتی</button>
+    <div class="btn-pair">
+      <button type="button" class="btn-speech" id="speechBtn">🎙️ تشخیص بدون API Key</button>
+      <button type="button" class="btn-ai" id="transcribeBtn">✨ استخراج با API Key</button>
+    </div>
 
-    <div class="status" id="aiStatus">فایل صوتی و API Key را وارد کنید تا خط‌ها و زمان هر گفتار ساخته شود.</div>
+    <div class="live-speech" id="liveSpeechBox">تشخیص بدون کلید: آماده (با میکروفون/پخش صدا خط می‌سازد و پایین قابل ادیت است)</div>
+
+    <div class="status" id="aiStatus">می‌توانید بدون کلید با دکمه آبی متن بسازید یا با API Key از فایل صوتی استخراج کنید.</div>
   </div>
 
   <!-- بخش 2: انتخاب عکس، ادیت جایگاه و خروجی -->
@@ -384,7 +403,9 @@
     const providerSelect = document.getElementById('providerSelect');
     const langSelect = document.getElementById('langSelect');
     const apiKeyInput = document.getElementById('apiKeyInput');
+    const speechBtn = document.getElementById('speechBtn');
     const transcribeBtn = document.getElementById('transcribeBtn');
+    const liveSpeechBox = document.getElementById('liveSpeechBox');
     const aiStatus = document.getElementById('aiStatus');
 
     const audioPlayer = document.getElementById('audioPlayer');
@@ -415,6 +436,12 @@
     let selectedCueIdx = 0;
     let previewSingleCueIdx = null;
     let isDraggingOnCanvas = false;
+
+    // تشخیص گفتار مرورگر بدون API Key
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListeningSpeech = false;
+    let speechSegStart = 0;
 
     function createEmptyCues() {
       return [
@@ -447,7 +474,107 @@
         .replace(/>/g, '&gt;');
     }
 
-    // تبدیل فایل صوتی به کپشن زمان‌بندی‌شده با Whisper API
+    function pushGeneratedCue(text, startSec, endSec) {
+      const clean = (text || '').trim();
+      if (!clean) return;
+      const s = Math.max(0, +(startSec || 0).toFixed(2));
+      const e = Math.max(+(s + 0.6).toFixed(2), +(endSec || (s + 2.0)).toFixed(2));
+      const lastCue = cues[cues.length - 1];
+      const nextY = lastCue ? Math.min(92, Math.round(lastCue.y + 6)) : 80;
+
+      if (cues.length === 1 && !cues[0].text.trim()) {
+        cues[0] = { start: s, end: e, x: 50, y: 80, text: clean };
+        selectedCueIdx = 0;
+      } else {
+        cues.push({ start: s, end: e, x: 50, y: nextY, text: clean });
+        selectedCueIdx = cues.length - 1;
+      }
+
+      renderCueInputs();
+      drawCurrentState();
+    }
+
+    function buildSpeechRecognizer() {
+      if (!SpeechRecognition) return null;
+      const rec = new SpeechRecognition();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+
+      rec.onstart = () => {
+        isListeningSpeech = true;
+        speechSegStart = audioPlayer.currentTime || 0;
+        speechBtn.classList.add('listening');
+        speechBtn.textContent = '⏹ توقف تشخیص';
+        liveSpeechBox.textContent = 'در حال شنیدن صدا و تبدیل به خط... (بعد از توقف متن را ادیت کنید)';
+      };
+
+      rec.onresult = event => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          const txt = res[0].transcript;
+          if (res.isFinal) {
+            const nowSec = audioPlayer.currentTime || (speechSegStart + 2.0);
+            const estStart = Math.max(speechSegStart, nowSec - Math.min(3.5, Math.max(1.0, txt.length * 0.065)));
+            pushGeneratedCue(txt, estStart, nowSec);
+            speechSegStart = nowSec;
+          } else {
+            interim += txt;
+          }
+        }
+        if (interim) {
+          liveSpeechBox.textContent = 'در حال تشخیص لحظه‌ای: ' + interim;
+        }
+      };
+
+      rec.onerror = err => {
+        liveSpeechBox.textContent = 'خطای تشخیص گفتار مرورگر: ' + (err.error || 'دسترسی میکروفون');
+      };
+
+      rec.onend = () => {
+        isListeningSpeech = false;
+        speechBtn.classList.remove('listening');
+        speechBtn.textContent = '🎙️ تشخیص بدون API Key';
+        if (liveSpeechBox.textContent.startsWith('در حال شنیدن')) {
+          liveSpeechBox.textContent = 'تشخیص متوقف شد؛ خط‌های ایجادشده در بخش ۳ قابل ویرایش هستند.';
+        }
+      };
+
+      return rec;
+    }
+
+    speechBtn.addEventListener('click', () => {
+      if (!SpeechRecognition) {
+        liveSpeechBox.textContent = 'این مرورگر تشخیص گفتار داخلی ندارد؛ از دکمه «➕ خط جدید» یا روش API استفاده کنید.';
+        return;
+      }
+
+      if (isListeningSpeech && recognition) {
+        recognition.stop();
+        return;
+      }
+
+      recognition = buildSpeechRecognizer();
+      const chosenLang = langSelect.value;
+      recognition.lang = (chosenLang === 'fa' || chosenLang === 'en')
+        ? (chosenLang === 'fa' ? 'fa-IR' : 'en-US')
+        : 'en-US';
+
+      try {
+        recognition.start();
+        if (audioPlayer.src && audioPlayer.paused) {
+          audioPlayer.play().then(() => {
+            playBtn.textContent = '⏸ مکث';
+            loop();
+          }).catch(() => {});
+        }
+      } catch (e) {
+        liveSpeechBox.textContent = 'امکان فعال‌سازی میکروفون در مرورگر وجود نداشت.';
+      }
+    });
+
+    // تبدیل فایل صوتی با Whisper API در صورت وارد کردن API Key
     transcribeBtn.addEventListener('click', async () => {
       const apiKey = apiKeyInput.value.trim();
       if (!selectedAudioFile) {
@@ -455,7 +582,7 @@
         return;
       }
       if (!apiKey) {
-        aiStatus.textContent = "لطفاً API Key خود را وارد کنید.";
+        aiStatus.textContent = "API Key وارد نشده است؛ از دکمه «🎙️ تشخیص بدون API Key» استفاده کنید یا کلید را وارد نمایید.";
         return;
       }
 
@@ -481,9 +608,7 @@
       try {
         const res = await fetch(endpoint, {
           method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${apiKey}`
-          },
+          headers: { 'Authorization': `Bearer ${apiKey}` },
           body: formData
         });
 
@@ -737,12 +862,13 @@
       timeDisplay.textContent = "0.00s";
       audioLabel.classList.add('loaded');
       audioLabel.childNodes[0].textContent = '🎵 ' + file.name.slice(0, 16) + ' ';
-      aiStatus.textContent = "فایل صوتی انتخاب شد؛ دکمه استخراج متن را بزنید یا خطوط را دستی تنظیم کنید.";
+      aiStatus.textContent = "فایل صوتی انتخاب شد؛ می‌توانید بدون کلید تشخیص دهید یا با API Key استخراج کنید.";
       statusText.textContent = "فایل صوتی آماده پخش است.";
       drawFrame(0);
     });
 
     resetAllBtn.addEventListener('click', () => {
+      if (isListeningSpeech && recognition) recognition.stop();
       audioPlayer.pause();
       cancelAnimationFrame(rafId);
       audioPlayer.removeAttribute('src');
@@ -768,7 +894,8 @@
       previewSingleCueIdx = null;
       playBtn.textContent = "▶ پخش و پیش‌نمایش";
       timeDisplay.textContent = "0.00s";
-      aiStatus.textContent = "فایل صوتی و API Key را وارد کنید تا خط‌ها و زمان هر گفتار ساخته شود.";
+      liveSpeechBox.textContent = 'تشخیص بدون کلید: آماده (با میکروفون/پخش صدا خط می‌سازد و پایین قابل ادیت است)';
+      aiStatus.textContent = "می‌توانید بدون کلید با دکمه آبی متن بسازید یا با API Key از فایل صوتی استخراج کنید.";
       statusText.textContent = "پروژه جدید آماده است.";
 
       renderCueInputs();
@@ -990,6 +1117,7 @@
       }
 
       try {
+        if (isListeningSpeech && recognition) recognition.stop();
         previewSingleCueIdx = null;
         if (!audioCtx) {
           audioCtx = new (window.AudioContext || window.webkitAudioContext)();
