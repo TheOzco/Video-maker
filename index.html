@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Caption Sync Studio</title>
+  <title>Caption Sync Studio - AI Audio to Caption</title>
   <style>
     :root {
       --bg: #0b0e14;
@@ -11,6 +11,7 @@
       --border: #252e40;
       --accent: #00f5d4;
       --accent-2: #ff2a85;
+      --ai: #a855f7;
       --text: #eef2f7;
       --muted: #8a94a6;
     }
@@ -27,8 +28,17 @@
       gap: 14px;
     }
 
+    .header-bar {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     h1 {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       color: var(--accent);
       text-shadow: 0 0 12px rgba(0, 245, 212, 0.35);
     }
@@ -45,6 +55,36 @@
       gap: 12px;
     }
 
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ai-box {
+      border-color: rgba(168, 85, 247, 0.45);
+      background: linear-gradient(180deg, #161324 0%, #121722 100%);
+    }
+
+    .ai-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    select, input[type="password"], input[type="text"] {
+      width: 100%;
+      background: #171e2b;
+      border: 1px solid #2b3548;
+      color: #fff;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+    }
+
     .file-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -57,9 +97,12 @@
       border-radius: 10px;
       padding: 10px;
       text-align: center;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       cursor: pointer;
       color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     label.upload-btn.loaded {
@@ -83,7 +126,7 @@
 
     canvas {
       max-width: 100%;
-      max-height: 62vh;
+      max-height: 58vh;
       display: block;
       cursor: grab;
     }
@@ -111,12 +154,15 @@
     button:active { transform: scale(0.98); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
 
+    .btn-ai { background: var(--ai); color: #fff; width: 100%; padding: 10px; }
     .btn-play { background: var(--accent); color: #051014; flex: 1; }
     .btn-rec { background: var(--accent-2); color: #fff; flex: 1; }
     .btn-stop { background: #2c3547; color: #fff; }
+    .btn-reset { background: #232b3b; color: #cbd5e1; border: 1px solid #364156; padding: 7px 10px; font-size: 0.78rem; }
     .btn-add { background: var(--accent); color: #051014; width: 100%; padding: 10px; }
     .btn-del { background: #3a1d2a; color: #ff6b9d; border: 1px solid #6b2742; padding: 5px 9px; font-size: 0.75rem; }
     .btn-preview-cue { background: #1d293d; color: var(--accent); border: 1px solid #2e4263; padding: 5px 9px; font-size: 0.75rem; }
+    .btn-stamp { background: #1e293b; color: var(--accent); border: 1px solid #334155; padding: 4px 7px; font-size: 0.72rem; border-radius: 6px; }
 
     .time-badge {
       font-family: monospace;
@@ -179,13 +225,6 @@
     }
 
     .cue-item input[type="text"] {
-      width: 100%;
-      background: #171e2b;
-      border: 1px solid #2b3548;
-      color: #fff;
-      padding: 8px 10px;
-      border-radius: 7px;
-      font-size: 0.85rem;
       direction: auto;
     }
 
@@ -193,14 +232,14 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       font-size: 0.76rem;
       color: var(--muted);
       direction: ltr;
     }
 
     .cue-times input[type="number"] {
-      width: 72px;
+      width: 68px;
       background: #171e2b;
       border: 1px solid #2b3548;
       color: var(--accent);
@@ -230,35 +269,76 @@
       font-size: 0.8rem;
       color: var(--accent);
       text-align: center;
+      line-height: 1.5;
     }
 
     .hint {
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       color: var(--muted);
-      text-align: center;
+      line-height: 1.5;
     }
   </style>
 </head>
 <body>
 
-  <h1>⚡ تایپینگ کپشن سینک‌شده</h1>
+  <div class="header-bar">
+    <h1>⚡ استودیو کپشن خودکار + ادیت</h1>
+    <button type="button" class="btn-reset" id="resetAllBtn">🔄 پروژه جدید</button>
+  </div>
 
-  <div class="card">
-    <div class="file-row">
-      <label class="upload-btn" id="imgLabel">
-        🖼️ انتخاب عکس
-        <input type="file" id="imgInput" accept="image/*" />
-      </label>
-      <label class="upload-btn" id="audioLabel">
-        🎵 انتخاب فایل صوتی
-        <input type="file" id="audioInput" accept="audio/*" />
-      </label>
+  <!-- بخش 1: تبدیل فایل صوتی به کپشن زمان‌بندی‌شده با هوش مصنوعی -->
+  <div class="card ai-box">
+    <div class="section-title">
+      <span>🤖 مرحله ۱: تبدیل فایل صوتی به متن و زمان گفتار</span>
     </div>
+
+    <label class="upload-btn" id="audioLabel">
+      🎵 انتخاب فایل صوتی
+      <input type="file" id="audioInput" accept="audio/*" />
+    </label>
+
+    <div class="ai-grid">
+      <div>
+        <span class="hint">سرویس Whisper:</span>
+        <select id="providerSelect">
+          <option value="groq">Groq Whisper (سریع)</option>
+          <option value="openai">OpenAI Whisper</option>
+        </select>
+      </div>
+      <div>
+        <span class="hint">زبان گفتار (اختیاری):</span>
+        <select id="langSelect">
+          <option value="">تشخیص خودکار</option>
+          <option value="en">English</option>
+          <option value="fa">فارسی</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <input type="password" id="apiKeyInput" placeholder="API Key خود را اینجا وارد کنید (فقط در همین نشست می‌ماند)" autocomplete="off" />
+    </div>
+
+    <button type="button" class="btn-ai" id="transcribeBtn">✨ استخراج متن و زمان گفتار از فایل صوتی</button>
+
+    <div class="status" id="aiStatus">فایل صوتی و API Key را وارد کنید تا خط‌ها و زمان هر گفتار ساخته شود.</div>
+  </div>
+
+  <!-- بخش 2: انتخاب عکس، ادیت جایگاه و خروجی -->
+  <div class="card">
+    <div class="section-title">
+      <span>🖼️ مرحله ۲: عکس، جایگاه کپشن و خروجی</span>
+    </div>
+
+    <label class="upload-btn" id="imgLabel">
+      🖼️ انتخاب عکس
+      <input type="file" id="imgInput" accept="image/*" />
+    </label>
 
     <div class="canvas-wrap">
       <canvas id="stage" width="720" height="960"></canvas>
     </div>
-    <div class="hint">💡 هر خط را می‌توانی با انگشت یا موس روی عکس جابه‌جا کنی یا از اسلایدرهای زیر هر خط مختصات X و Y بدهی.</div>
+    <div class="hint">💡 هر خط را با انگشت یا موس روی عکس بکشید یا از اسلایدرهای هر خط مختصات X و Y بدهید.</div>
 
     <div class="controls">
       <span class="time-badge" id="timeDisplay">0.00s</span>
@@ -281,24 +361,37 @@
     <div class="status" id="statusText">ابتدا عکس و فایل صوتی را انتخاب کنید.</div>
   </div>
 
+  <!-- بخش 3: لیست خطوط برای ادیت متن، زمان و جایگاه -->
   <div class="card">
+    <div class="section-title">
+      <span>✏️ مرحله ۳: ویرایش متن، زمان و جای هر خط</span>
+    </div>
     <button class="btn-add" id="addCueBtn">➕ اضافه کردن خط جدید</button>
     <div class="cue-list" id="cueList"></div>
   </div>
 
-  <audio id="audioPlayer" crossorigin="anonymous"></audio>
+  <audio id="audioPlayer"></audio>
 
   <script>
     const canvas = document.getElementById('stage');
     const ctx = canvas.getContext('2d');
+
     const imgInput = document.getElementById('imgInput');
     const audioInput = document.getElementById('audioInput');
     const imgLabel = document.getElementById('imgLabel');
     const audioLabel = document.getElementById('audioLabel');
+
+    const providerSelect = document.getElementById('providerSelect');
+    const langSelect = document.getElementById('langSelect');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const transcribeBtn = document.getElementById('transcribeBtn');
+    const aiStatus = document.getElementById('aiStatus');
+
     const audioPlayer = document.getElementById('audioPlayer');
     const playBtn = document.getElementById('playBtn');
     const stopBtn = document.getElementById('stopBtn');
     const exportBtn = document.getElementById('exportBtn');
+    const resetAllBtn = document.getElementById('resetAllBtn');
     const addCueBtn = document.getElementById('addCueBtn');
     const timeDisplay = document.getElementById('timeDisplay');
     const statusText = document.getElementById('statusText');
@@ -307,6 +400,7 @@
     const fontSizeEl = document.getElementById('fontSize');
     const bgAlphaEl = document.getElementById('bgAlpha');
 
+    let selectedAudioFile = null;
     let loadedImg = null;
     let imgObjectUrl = null;
     let audioObjectUrl = null;
@@ -322,9 +416,13 @@
     let previewSingleCueIdx = null;
     let isDraggingOnCanvas = false;
 
-    let cues = [
-      { start: 0.0, end: 2.5, x: 50, y: 80, text: "" }
-    ];
+    function createEmptyCues() {
+      return [
+        { start: 0.0, end: 2.5, x: 50, y: 80, text: "" }
+      ];
+    }
+
+    let cues = createEmptyCues();
 
     function pickBestMimeType() {
       const candidates = [
@@ -342,12 +440,99 @@
     }
 
     function escapeHtml(str) {
-      return str
+      return (str || '')
         .replace(/&/g, '&amp;')
         .replace(/"/g, '&quot;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
     }
+
+    // تبدیل فایل صوتی به کپشن زمان‌بندی‌شده با Whisper API
+    transcribeBtn.addEventListener('click', async () => {
+      const apiKey = apiKeyInput.value.trim();
+      if (!selectedAudioFile) {
+        aiStatus.textContent = "لطفاً ابتدا یک فایل صوتی انتخاب کنید.";
+        return;
+      }
+      if (!apiKey) {
+        aiStatus.textContent = "لطفاً API Key خود را وارد کنید.";
+        return;
+      }
+
+      const provider = providerSelect.value;
+      const endpoint = provider === 'groq'
+        ? 'https://api.groq.com/openai/v1/audio/transcriptions'
+        : 'https://api.openai.com/v1/audio/transcriptions';
+      const model = provider === 'groq'
+        ? 'whisper-large-v3-turbo'
+        : 'whisper-1';
+
+      const formData = new FormData();
+      formData.append('file', selectedAudioFile);
+      formData.append('model', model);
+      formData.append('response_format', 'verbose_json');
+      if (langSelect.value) {
+        formData.append('language', langSelect.value);
+      }
+
+      transcribeBtn.disabled = true;
+      aiStatus.textContent = "در حال ارسال فایل صوتی و استخراج متن + زمان گفتار...";
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: formData
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `خطای سرور (${res.status})`);
+        }
+
+        const newCues = [];
+        if (Array.isArray(data.segments) && data.segments.length > 0) {
+          data.segments.forEach((seg, idx) => {
+            const txt = (seg.text || '').trim();
+            if (!txt) return;
+            const s = +(Number(seg.start) || 0).toFixed(2);
+            const e = +(Number(seg.end) || (s + 2.0)).toFixed(2);
+            newCues.push({
+              start: s,
+              end: Math.max(+(s + 0.3).toFixed(2), e),
+              x: 50,
+              y: Math.min(92, 76 + (idx % 3) * 6),
+              text: txt
+            });
+          });
+        } else if (data.text && data.text.trim()) {
+          newCues.push({
+            start: 0.0,
+            end: +(audioPlayer.duration || 4.0).toFixed(2),
+            x: 50,
+            y: 80,
+            text: data.text.trim()
+          });
+        }
+
+        if (newCues.length > 0) {
+          cues = newCues;
+          selectedCueIdx = 0;
+          previewSingleCueIdx = null;
+          renderCueInputs();
+          drawCurrentState();
+          aiStatus.textContent = `${cues.length} خط کپشن با زمان‌بندی ساخته شد؛ می‌توانید متن، زمان و جایگاه را ادیت کنید.`;
+        } else {
+          aiStatus.textContent = "گفتاری در فایل صوتی تشخیص داده نشد.";
+        }
+      } catch (err) {
+        aiStatus.textContent = "خطا در تبدیل صوت: " + err.message;
+      } finally {
+        transcribeBtn.disabled = false;
+      }
+    });
 
     function renderCueInputs() {
       cueListEl.innerHTML = '';
@@ -358,18 +543,20 @@
           <div class="cue-top-bar">
             <strong>خط #${idx + 1}</strong>
             <div class="cue-actions">
-              <button type="button" class="btn-preview-cue" data-idx="${idx}">👁 نمایش این خط</button>
+              <button type="button" class="btn-preview-cue" data-idx="${idx}">👁 نمایش</button>
               ${cues.length > 1 ? `<button type="button" class="btn-del" data-idx="${idx}">🗑 حذف</button>` : ''}
             </div>
           </div>
 
-          <input type="text" value="${escapeHtml(cue.text)}" data-idx="${idx}" class="cue-text" placeholder="متن این خط را بنویسید..." />
+          <input type="text" value="${escapeHtml(cue.text)}" data-idx="${idx}" class="cue-text" placeholder="متن این خط را بنویسید یا ویرایش کنید..." />
 
           <div class="cue-times">
-            <span>Start (s):</span>
+            <span>Start:</span>
             <input type="number" step="0.1" value="${cue.start}" data-idx="${idx}" class="cue-start" />
-            <span>End (s):</span>
+            <button type="button" class="btn-stamp btn-stamp-start" data-idx="${idx}">⏱ الان</button>
+            <span>End:</span>
             <input type="number" step="0.1" value="${cue.end}" data-idx="${idx}" class="cue-end" />
+            <button type="button" class="btn-stamp btn-stamp-end" data-idx="${idx}">⏱ الان</button>
           </div>
 
           <div class="cue-pos-grid">
@@ -407,6 +594,8 @@
         inp.addEventListener('input', e => {
           const i = parseInt(e.target.dataset.idx, 10);
           cues[i].start = parseFloat(e.target.value) || 0;
+          if (audioPlayer.paused) previewSingleCueIdx = i;
+          drawCurrentState();
         });
       });
 
@@ -414,6 +603,31 @@
         inp.addEventListener('input', e => {
           const i = parseInt(e.target.dataset.idx, 10);
           cues[i].end = parseFloat(e.target.value) || 0;
+          if (audioPlayer.paused) previewSingleCueIdx = i;
+          drawCurrentState();
+        });
+      });
+
+      cueListEl.querySelectorAll('.btn-stamp-start').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const i = parseInt(btn.dataset.idx, 10);
+          const now = +(audioPlayer.currentTime || 0).toFixed(2);
+          cues[i].start = now;
+          if (cues[i].end <= now) cues[i].end = +(now + 2.5).toFixed(2);
+          renderCueInputs();
+          statusText.textContent = `شروع خط #${i + 1} روی ${now}s ثبت شد.`;
+        });
+      });
+
+      cueListEl.querySelectorAll('.btn-stamp-end').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const i = parseInt(btn.dataset.idx, 10);
+          const now = +(audioPlayer.currentTime || 0).toFixed(2);
+          cues[i].end = Math.max(cues[i].start + 0.2, now);
+          renderCueInputs();
+          statusText.textContent = `پایان خط #${i + 1} روی ${cues[i].end}s ثبت شد.`;
         });
       });
 
@@ -463,9 +677,9 @@
     }
 
     addCueBtn.addEventListener('click', () => {
-      const lastCue = cues[cues.length - 1] || { start: 0, end: 2, x: 50, y: 80, text: '' };
-      const nextStart = +(lastCue.end + 0.2).toFixed(1);
-      const nextEnd = +(nextStart + 2.0).toFixed(1);
+      const lastCue = cues[cues.length - 1] || { start: 0, end: 2.5, x: 50, y: 80, text: '' };
+      const nextStart = +(lastCue.end + 0.1).toFixed(1);
+      const nextEnd = +(nextStart + 2.5).toFixed(1);
       const nextY = Math.min(92, Math.round(lastCue.y + 6));
 
       cues.push({
@@ -497,8 +711,9 @@
         canvas.width = Math.floor((img.width * scale) / 2) * 2;
         canvas.height = Math.floor((img.height * scale) / 2) * 2;
         imgLabel.classList.add('loaded');
+        imgLabel.childNodes[0].textContent = '🖼️ ' + file.name.slice(0, 16) + ' ';
         drawCurrentState();
-        statusText.textContent = "عکس جدید بارگذاری شد.";
+        statusText.textContent = "عکس بارگذاری شد.";
       };
       img.src = imgObjectUrl;
     });
@@ -507,6 +722,8 @@
     audioInput.addEventListener('change', e => {
       const file = e.target.files[0];
       if (!file) return;
+      selectedAudioFile = file;
+
       audioPlayer.pause();
       cancelAnimationFrame(rafId);
 
@@ -519,7 +736,42 @@
       playBtn.textContent = "▶ پخش و پیش‌نمایش";
       timeDisplay.textContent = "0.00s";
       audioLabel.classList.add('loaded');
-      statusText.textContent = "فایل صوتی جدید آماده است.";
+      audioLabel.childNodes[0].textContent = '🎵 ' + file.name.slice(0, 16) + ' ';
+      aiStatus.textContent = "فایل صوتی انتخاب شد؛ دکمه استخراج متن را بزنید یا خطوط را دستی تنظیم کنید.";
+      statusText.textContent = "فایل صوتی آماده پخش است.";
+      drawFrame(0);
+    });
+
+    resetAllBtn.addEventListener('click', () => {
+      audioPlayer.pause();
+      cancelAnimationFrame(rafId);
+      audioPlayer.removeAttribute('src');
+      audioPlayer.load();
+
+      if (imgObjectUrl) URL.revokeObjectURL(imgObjectUrl);
+      if (audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
+      imgObjectUrl = null;
+      audioObjectUrl = null;
+      selectedAudioFile = null;
+      loadedImg = null;
+
+      canvas.width = 720;
+      canvas.height = 960;
+
+      imgLabel.classList.remove('loaded');
+      imgLabel.childNodes[0].textContent = '🖼️ انتخاب عکس ';
+      audioLabel.classList.remove('loaded');
+      audioLabel.childNodes[0].textContent = '🎵 انتخاب فایل صوتی ';
+
+      cues = createEmptyCues();
+      selectedCueIdx = 0;
+      previewSingleCueIdx = null;
+      playBtn.textContent = "▶ پخش و پیش‌نمایش";
+      timeDisplay.textContent = "0.00s";
+      aiStatus.textContent = "فایل صوتی و API Key را وارد کنید تا خط‌ها و زمان هر گفتار ساخته شود.";
+      statusText.textContent = "پروژه جدید آماده است.";
+
+      renderCueInputs();
       drawFrame(0);
     });
 
